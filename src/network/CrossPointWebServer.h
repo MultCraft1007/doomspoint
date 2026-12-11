@@ -2,11 +2,11 @@
 
 #include <ArduinoJson.h>
 #include <HalStorage.h>
-#include <NetworkUdp.h>
 #include <WebServer.h>
 #include <WebSocketsServer.h>
 
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -17,6 +17,8 @@ struct FileInfo {
   bool isEpub;
   bool isDirectory;
 };
+
+class GfxRenderer;
 
 class CrossPointWebServer {
  public:
@@ -38,6 +40,9 @@ class CrossPointWebServer {
     size_t size = 0;
     bool success = false;
     String error = "";
+    // Overwriting an existing file: data goes to "<file>.part", which replaces
+    // the file only after the whole upload is written.
+    bool staged = false;
 
     // Upload write buffer - batches small writes into larger SD card operations
     // 4KB is a good balance: large enough to reduce syscall overhead, small enough
@@ -51,7 +56,7 @@ class CrossPointWebServer {
   ~CrossPointWebServer();
 
   // Start the web server (call after WiFi is connected)
-  void begin();
+  void begin(GfxRenderer& renderer);
 
   // Stop the web server
   void stop();
@@ -68,18 +73,17 @@ class CrossPointWebServer {
   // Returning true drops the client: the upload aborts and its partial file is removed.
   void setUploadCancelCheck(std::function<bool()> check) { uploadCancelCheck = std::move(check); }
 
-  // Get the port number
-  uint16_t getPort() const { return port; }
-
  private:
   std::unique_ptr<WebServer> server = nullptr;
   std::unique_ptr<WebSocketsServer> wsServer = nullptr;
   bool running = false;
   bool apMode = false;  // true when running in AP mode, false for STA mode
   uint16_t port = 80;
-  uint16_t wsPort = 81;  // WebSocket port
-  NetworkUDP udp;
-  bool udpActive = false;
+  uint16_t wsPort = 81;      // WebSocket port
+  int discoverySocket = -1;  // UDP discovery, -1 when closed
+  void openDiscoverySocket();
+  void closeDiscoverySocket();
+  void answerDiscovery() const;
   std::function<bool()> uploadCancelCheck;
   bool dropUploadIfCancelled() const;
 
@@ -92,6 +96,9 @@ class CrossPointWebServer {
   void scanFiles(const char* path, const std::function<void(FileInfo)>& callback) const;
   String formatFileSize(size_t bytes) const;
   bool isEpubFile(const String& filename) const;
+
+  // Dispatches every route from one table, defined in the .cpp file.
+  class RouteHandler;
 
   // Request handlers
   void handleRoot() const;
@@ -132,6 +139,7 @@ class CrossPointWebServer {
     std::string filePath;
     bool valid = false;
     bool magicChecked = false;
+    bool isVector = false;  // .ttf/.otf upload (PSRAM boards only) vs .cpfont
     size_t bytesWritten = 0;
     static constexpr size_t BUFFER_SIZE = 4096;
     std::unique_ptr<uint8_t[]> buffer;
@@ -151,6 +159,7 @@ class CrossPointWebServer {
   // Missing or malformed JSON sends a 400 response and returns false.
   bool readJsonBody(JsonDocument& out) const;
   void sendJson(const JsonDocument& doc) const;
+  bool rejectIfPluginsDisabled() const;
   void handlePluginList() const;  // GET  /api/plugins   -> discovered plugins
   void handlePluginFile() const;  // GET  /plugin?name&file -> serve SD file
   void handleRelay();             // POST /api/relay     -> device makes an HTTP(S) call
@@ -173,10 +182,10 @@ class CrossPointWebServer {
 
   // SD-plugin job queue. External systems (a companion app, a script) enqueue
   // {plugin, action, args}; any open page hosting the plugin (File Manager,
-  // Settings, or the headless /plugins-run page) claims and executes it, then
+  // Plugins, or the headless /plugins-run page) claims and executes it, then
   // posts the result. The firmware only stores small JSON blobs — plugin logic
-  // never runs on-device. Fixed pool inside this (heap-allocated, web-session
-  // lifetime) object: no allocation per job, oldest finished slot recycled.
+  // never runs on-device. A fixed pool, allocated by the first job and kept for the
+  // web session: no allocation per job, oldest finished slot recycled.
   struct PluginJob {
     uint32_t id = 0;         // 0 = empty slot
     uint32_t claim = 0;      // current claim; a completion must echo it
@@ -194,10 +203,13 @@ class CrossPointWebServer {
   static constexpr uint8_t JOB_ERROR = 4;
   static constexpr size_t MAX_PLUGIN_JOBS = 6;
   static constexpr uint32_t PLUGIN_JOB_LEASE_MS = 10UL * 60 * 1000;
-  PluginJob pluginJobs[MAX_PLUGIN_JOBS];
+  // Allocated by the first job submit: most sessions never use plugin jobs.
+  std::unique_ptr<PluginJob[]> pluginJobs;
+  std::span<PluginJob> pluginJobSlots() { return {pluginJobs.get(), pluginJobs ? MAX_PLUGIN_JOBS : 0}; }
   uint32_t nextPluginJobId = 1;
   uint32_t nextPluginJobClaim = 1;
   PluginJob* allocPluginJob();
+  void handlePluginsPage() const;       // GET /plugins     -> plugin settings page
   void handlePluginRunnerPage() const;  // GET /plugins-run -> headless executor page
   void handlePluginJobSubmit();         // POST /api/plugin-jobs          -> {id}
   void handlePluginJobClaim();          // GET  /api/plugin-jobs/claim    -> next pending job for a plugin

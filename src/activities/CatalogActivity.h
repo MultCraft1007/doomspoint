@@ -36,12 +36,18 @@ class CatalogActivity : public UiListActivity {
   std::string errorMessage, statusMessage;
   size_t downloadProgress = 0, downloadTotal = 0;
   bool cancelDownload = false;
+  // Error status the server sent to the last downloadFile() GET; 0 when it
+  // sent none (success, no answer, or a local failure). Read it right after the call.
+  int lastDownloadStatus = 0;
 
   virtual void startBrowse() = 0;
   virtual void retryBrowse() { startBrowse(); }
   virtual bool hasSearch() const = 0;
   virtual void performSearch(const std::string& query) = 0;
   virtual void downloadFinished(bool cancelled) = 0;
+  virtual void wifiSelectionCancelled();
+  // Initial keyboard text when search opens (refining the active query).
+  virtual std::string searchPrefill() const { return {}; }
 
   bool handleCustomInput() override;
   void navigateButtons() override;
@@ -53,16 +59,23 @@ class CatalogActivity : public UiListActivity {
            state == State::LOADING || state == State::DOWNLOADING || state == State::AUTH;
   }
   static bool wifiConnected();
-  void fail(StrId message);
+  // `detail` (e.g. "HTTP 404") follows the message when not empty.
+  void fail(StrId message, const std::string& detail = {});
   void beginLoading();
   void checkAndConnectWifi();
   void launchWifiSelection();
   void launchSearch();
   void beginDownload(const std::string& title);
-  void finishDownload(HttpDownloader::DownloadError result);
+  // `detail` (e.g. "HTTP 404") follows the failure message when not empty.
+  void finishDownload(HttpDownloader::DownloadError result, const std::string& detail = {});
+  // postBody non-null turns the transfer into a POST of that body (e.g. an
+  // LCP license to the fulfillment service), with postContentType as its
+  // Content-Type. Same heap gating and cancel/progress pump either way.
   HttpDownloader::DownloadError downloadFile(const std::string& url, const std::string& dest,
                                              const std::string& user = {}, const std::string& password = {},
-                                             const std::vector<HttpDownloader::Header>& headers = {});
+                                             const std::vector<HttpDownloader::Header>& headers = {},
+                                             const std::string* postBody = nullptr,
+                                             const char* postContentType = nullptr);
   void screenHeader(UiScreen& screen, const char* title);
   bool buildStatusScreen(UiScreen& screen, bool boldError = true, bool showDownloadTotal = false);
 
