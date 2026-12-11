@@ -17,6 +17,7 @@ class DoomsdayActivity final : public Activity {
   bool rated_ = false;
 
   void nextDate();
+  void reveal();
   void rate(bool correct);
 
  public:

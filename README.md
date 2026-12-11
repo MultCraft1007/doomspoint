@@ -1,11 +1,15 @@
 # DoomsPoint para Xteink X4
 
-Este projeto é uma versão experimental do [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) para o **Xteink X4 original**, que usa botões e não tem tela sensível ao toque. O [firmware para X4](./firmware/CrossPoint-Doomsday-X4.bin) compilou no ambiente `gh_release`. A instalação por cartão SD e o funcionamento do treino, da rotação de wallpapers e do repouso por tempo foram confirmados pelo proprietário em um X4 com CrossPoint 1.6.0.
+Este projeto é uma versão experimental do [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) para o **Xteink X4 original**, que usa botões e não tem tela sensível ao toque.
+
+**Versão atual: 2.1.1**, baseada no CrossPoint 2.1.0 (ramo `develop`). O [firmware para X4](./firmware/CrossPoint-Doomsday-X4.bin) compila no ambiente `gh_release`. A versão anterior (base CrossPoint 1.6.5) foi testada pelo proprietário num X4; a 2.1.1 ainda aguarda o teste no aparelho.
+
+A partir da 2.1.1, **Configurações > Sistema > Atualização de firmware** consulta as versões publicadas [neste repositório](https://github.com/MultCraft1007/doomspoint/releases), e não as do CrossPoint original. A primeira instalação da 2.1.1 precisa ser feita pelo cartão SD ou por USB.
 
 ## O que este fork acrescenta
 
 - **Treino Doomsday offline na tela inicial:** mostra uma data aleatória para você calcular o dia da semana. Use **Confirmar** para revelar a resposta e parar o cronômetro, **Esquerda** para marcar erro, **Direita** para marcar acerto e **Confirmar** novamente para continuar. **Voltar** encerra a sessão; acertos, erros e média são zerados ao sair ou reiniciar. O treino acompanha o idioma e o modo noturno configurados no CrossPoint.
-- **Rotação opcional de wallpapers:** coloque imagens BMP na pasta `/sleep` do cartão SD, selecione **Tela de repouso > Personalizada** e ative **Alternar papéis de parede**. Cada repouso mostra a próxima imagem; após a última, a sequência recomeça. Com a opção desligada, permanece a seleção original do CrossPoint.
+- **Rotação opcional de wallpapers:** coloque imagens BMP na pasta `/sleep` (ou `/.sleep`) do cartão SD, selecione **Tela de repouso > Personalizada** e ative **Alternar papéis de parede**. Cada repouso mostra a próxima imagem; após a última, a sequência recomeça. Imagens com defeito são puladas. Com a opção desligada, permanece a seleção original do CrossPoint.
 - **Wallpaper após o tempo de inatividade:** com **Tela de repouso > Personalizada**, a opção **Tempo para repouso** coloca o X4 em repouso e mostra o wallpaper ao terminar o prazo, mesmo se **Retomada rápida após tempo limite** estiver ligada. Se a tela de repouso estiver definida como **Retomada rápida**, a página do livro com o ícone de lua continua sendo o comportamento escolhido.
 
 ## Instalar esta versão no X4

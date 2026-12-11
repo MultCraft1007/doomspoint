@@ -47,6 +47,14 @@ void DoomsdayActivity::rate(const bool correct) {
   requestUpdate();
 }
 
+void DoomsdayActivity::reveal() {
+  const uint32_t startedAt = startedAt_.load();
+  if (revealed_ || startedAt == 0) return;  // not drawn yet: the timer has not started
+  elapsedMs_ = millis() - startedAt;
+  revealed_ = true;
+  requestUpdate();
+}
+
 void DoomsdayActivity::loop() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     activityManager.goHome(HomeMenuItem::DOOMSDAY);
@@ -54,11 +62,7 @@ void DoomsdayActivity::loop() {
   }
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     if (!revealed_) {
-      const uint32_t startedAt = startedAt_.load();
-      if (startedAt == 0) return;
-      elapsedMs_ = millis() - startedAt;
-      revealed_ = true;
-      requestUpdate();
+      reveal();
     } else if (rated_) {
       nextDate();
     }
@@ -72,11 +76,7 @@ void DoomsdayActivity::loop() {
   int y = 0;
   if (!mappedInput.wasScreenTapped(x, y)) return;
   if (!revealed_) {
-    const uint32_t startedAt = startedAt_.load();
-    if (startedAt == 0) return;
-    elapsedMs_ = millis() - startedAt;
-    revealed_ = true;
-    requestUpdate();
+    reveal();
   } else if (!rated_) {
     rate(x >= renderer.getScreenWidth() / 2);
   } else {
